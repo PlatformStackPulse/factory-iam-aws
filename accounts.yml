@@ -1,0 +1,24 @@
+# Illustrative account IDs. Replace them before dispatching an AWS run.
+state:
+  bucket: example-platformstack-iam-state
+  region: eu-west-1
+  group: member-accounts
+
+accounts:
+  - id: "111111111111"
+    environment: dev
+    home_region: eu-west-1
+    inputs:
+      - telemetry
+      - service-ec2-config
+      - service-ecs-reports
+      - linked-ecs
+      - linked-elb
+      - federated-github
+      - federated-workforce
+      - delegated-audit
+      - delegated-support
+  - id: "222222222222"
+    environment: staging
+    home_region: us-east-1
+    inputs: [telemetry]
