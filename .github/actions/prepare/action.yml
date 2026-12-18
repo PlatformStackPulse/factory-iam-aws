@@ -1,0 +1,56 @@
+name: Prepare IAM target
+description: Authenticate to one account and select its global IAM state
+inputs:
+  target:
+    description: Validated discovery entry as JSON
+    required: true
+  role:
+    description: Deployment role from the target GitHub environment
+    required: true
+  phase:
+    description: plan or apply
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: 1.11.3
+        terraform_wrapper: false
+    - uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ inputs.role }}
+        role-session-name: iam-${{ github.run_id }}-${{ inputs.phase }}
+        aws-region: ${{ fromJSON(inputs.target).region }}
+    - name: Select state
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        PHASE: ${{ inputs.phase }}
+      run: |
+        set -euo pipefail
+        field() { jq -er ".$1" <<< "$TARGET"; }
+        actual=$(aws sts get-caller-identity --query Account --output text)
+        if [[ "$actual" != "$(field account)" ]]; then
+          echo "::error::Deployment role belongs to the wrong AWS account"
+          exit 1
+        fi
+        instance=$(field instance)
+        workspace=$(field workspace)
+        terraform -chdir=terraform init -input=false -lockfile=readonly \
+          -backend-config="bucket=$(field bucket)" \
+          -backend-config="region=$(field state_region)" \
+          -backend-config="workspace_key_prefix=$(field state_group)" \
+          -backend-config="key=factory-iam-aws/$instance/terraform.tfstate"
+        if [[ "$PHASE" == plan ]]; then
+          terraform -chdir=terraform workspace select -or-create "$workspace"
+        else
+          terraform -chdir=terraform workspace select "$workspace"
+        fi
+        [[ "$(terraform -chdir=terraform workspace show)" == "$workspace" ]]
+        {
+          echo "TF_VAR_account_id=$(field account)"
+          echo "TF_VAR_environment=$(field environment)"
+          echo "TF_VAR_home_region=$(field region)"
+          echo "TF_VAR_instance=$instance"
+        } >> "$GITHUB_ENV"
