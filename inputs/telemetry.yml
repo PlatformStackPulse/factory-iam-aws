@@ -1,0 +1,13 @@
+owner: observability
+service_roles:
+  collector:
+    service: lambda
+    grants:
+      - actions: [cloudwatch:ListMetrics, cloudwatch:GetMetricData]
+        resources: ["*"]
+
+# Optional group. Replace the example with existing IAM users before enabling.
+# groups:
+#   viewers:
+#     users: [sample-operator]
+#     policy_arns: [arn:aws:iam::aws:policy/CloudWatchReadOnlyAccess]

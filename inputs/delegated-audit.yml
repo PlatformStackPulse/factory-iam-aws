@@ -1,0 +1,8 @@
+owner: compliance
+cross_account_roles:
+  evidence-reader:
+    principals: ["arn:aws:iam::333333333333:role/AuditCollector"]
+    external_id: example-audit-tenant
+    grants:
+      - actions: [s3:GetObject]
+        resources: ["arn:aws:s3:::example-audit-evidence/dev/exports/*"]

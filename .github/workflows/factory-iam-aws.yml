@@ -1,0 +1,162 @@
+name: factory-iam-aws
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment name or all
+        type: string
+        default: all
+        required: true
+      account:
+        description: Account ID from inventory or all
+        type: string
+        default: all
+        required: true
+      instance:
+        description: Input filename stem or all
+        type: string
+        default: all
+        required: true
+      apply:
+        description: Send changed plans for environment approval and apply
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install -r scripts/requirements.txt
+      - name: Test catalog discovery, security scan selection and plan receipts
+        run: make test-python
+      - name: Select deployment targets
+        id: select
+        env:
+          ENV_FILTER: ${{ inputs.environment || 'all' }}
+          ACCOUNT_FILTER: ${{ inputs.account || 'all' }}
+          INPUT_FILTER: ${{ inputs.instance || 'all' }}
+        run: |
+          matrix=$(python3 scripts/discover.py --environment "$ENV_FILTER" --account "$ACCOUNT_FILTER" --instance "$INPUT_FILTER")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.3
+          terraform_wrapper: false
+      - name: Install Terraform documentation and security tools
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/factory-tools"
+          mkdir -p "$bin"
+          curl -fsSL --retry 3 -o terraform-docs.tar.gz https://github.com/terraform-docs/terraform-docs/releases/download/v0.24.0/terraform-docs-v0.24.0-linux-amd64.tar.gz
+          echo '9005daf969de0b50134493a2c00078b49f5f5b39d021cda7c89bf4d4f3d776d3  terraform-docs.tar.gz' | sha256sum --check --strict -
+          tar -xzf terraform-docs.tar.gz -C "$bin" terraform-docs
+          release=https://github.com/aquasecurity/tfsec/releases/download/v1.28.14
+          curl -fsSL --retry 3 -O "$release/tfsec-linux-amd64"
+          curl -fsSL --retry 3 -O "$release/tfsec_checksums.txt"
+          sha256sum --check --ignore-missing tfsec_checksums.txt
+          install -m 755 tfsec-linux-amd64 "$bin/tfsec"
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Check formatting, generated documentation, security and mock plans
+        env:
+          SECURITY_MATRIX: ${{ steps.select.outputs.matrix }}
+        run: make fmt-check docs-check security test-terraform
+
+  plan:
+    needs: discover
+    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    name: Plan ${{ matrix.workspace }} / ${{ matrix.instance }}
+    runs-on: ubuntu-latest
+    environment: iam-plan-${{ matrix.account }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare
+        with:
+          target: ${{ toJSON(matrix) }}
+          role: ${{ vars.IAM_ROLE_ARN }}
+          phase: plan
+      - run: bash scripts/plan.sh
+        env:
+          TARGET: ${{ toJSON(matrix) }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: receipt-${{ github.run_attempt }}-${{ matrix.workspace }}-${{ matrix.instance }}
+          path: receipts/*.json
+          if-no-files-found: error
+          retention-days: 2
+
+  review:
+    if: always() && needs.discover.result == 'success' && needs.plan.result != 'skipped'
+    needs: [discover, plan]
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.summary.outputs.changed }}
+      count: ${{ steps.summary.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: receipt-${{ github.run_attempt }}-*
+          path: receipts
+          merge-multiple: true
+      - id: summary
+        if: always()
+        env:
+          PLANNED_MATRIX: ${{ needs.discover.outputs.matrix }}
+        run: python3 scripts/summarize.py
+
+  apply:
+    needs: [plan, review]
+    if: inputs.apply && needs.plan.result == 'success' && needs.review.outputs.count != '0'
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.review.outputs.changed) }}
+    name: Apply ${{ matrix.workspace }} / ${{ matrix.instance }}
+    runs-on: ubuntu-latest
+    environment: iam-apply-${{ matrix.account }}
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: iam-apply-${{ matrix.workspace }}-${{ matrix.instance }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare
+        with:
+          target: ${{ toJSON(matrix) }}
+          role: ${{ vars.IAM_ROLE_ARN }}
+          phase: apply
+      - name: Apply reviewed plan
+        env:
+          PREFIX: ${{ matrix.prefix }}
+          DIGEST: ${{ matrix.sha256 }}
+          STATE_REGION: ${{ matrix.state_region }}
+        run: |
+          plan="$RUNNER_TEMP/iam.tfplan"
+          aws s3 cp "$PREFIX/iam.tfplan" "$plan" --region "$STATE_REGION" --only-show-errors
+          echo "$DIGEST  $plan" | sha256sum --check --status
+          terraform -chdir=terraform apply -input=false -lock-timeout=5m "$plan"

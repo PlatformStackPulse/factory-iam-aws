@@ -1,0 +1,10 @@
+owner: delivery
+federated_roles:
+  release-reader:
+    oidc:
+      issuer: token.actions.githubusercontent.com
+      audience: sts.amazonaws.com
+      subjects: ["repo:example-org/releases:ref:refs/heads/main"]
+    grants:
+      - actions: [s3:GetObject]
+        resources: ["arn:aws:s3:::example-release-manifests/published/*"]

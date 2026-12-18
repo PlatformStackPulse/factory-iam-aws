@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "owner": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,23}$"
+    },
+    "service_roles": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,23}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "enum": [
+              "ec2",
+              "ecs-tasks",
+              "lambda"
+            ]
+          },
+          "grants": {
+            "$ref": "#/$defs/grants"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "service",
+          "grants"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "groups": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,23}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_+=,.@-]{1,64}$"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "policy_arns": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^arn:aws:iam::(aws|[0-9]{12}):policy/.+$"
+            },
+            "uniqueItems": true
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "service_linked_roles": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,23}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "service_name": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+([.][a-z0-9-]+)*[.]amazonaws[.]com$"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "service_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "federated_roles": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,23}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "grants": {
+            "$ref": "#/$defs/grants"
+          },
+          "oidc": {
+            "type": "object",
+            "properties": {
+              "issuer": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+([.][a-z0-9-]+)+(/[A-Za-z0-9._-]+)*$"
+              },
+              "audience": {
+                "type": "string",
+                "pattern": "^\\S+$"
+              },
+              "subjects": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[^\\s*?]+$"
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              }
+            },
+            "required": [
+              "issuer",
+              "audience",
+              "subjects"
+            ],
+            "additionalProperties": false
+          },
+          "saml": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._-]{1,128}$"
+              },
+              "audience": {
+                "type": "string",
+                "pattern": "^https://([a-z0-9-]+[.])?signin[.]aws[.]amazon[.]com/saml(/acs/[a-zA-Z0-9-]+)?$"
+              }
+            },
+            "required": [
+              "provider",
+              "audience"
+            ],
+            "additionalProperties": false
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "grants"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "oidc"
+            ]
+          },
+          {
+            "required": [
+              "saml"
+            ]
+          }
+        ]
+      }
+    },
+    "cross_account_roles": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,23}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "grants": {
+            "$ref": "#/$defs/grants"
+          },
+          "principals": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^([0-9]{12}|arn:aws:iam::[0-9]{12}:(root|(user|role)/[A-Za-z0-9+=,.@_/-]+))$"
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "external_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_+=,.@:/-]{2,1224}$"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "principals",
+          "grants"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "owner"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "grants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+:[A-Za-z0-9*]+$"
+            },
+            "minItems": 1
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "actions",
+          "resources"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  }
+}

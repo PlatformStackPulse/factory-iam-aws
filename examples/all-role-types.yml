@@ -1,0 +1,37 @@
+owner: observability
+
+service_roles:
+  collector:
+    enabled: true
+    service: lambda
+    grants: &read_metrics
+      - actions: [cloudwatch:ListMetrics, cloudwatch:GetMetricData]
+        resources: ["*"]
+
+service_linked_roles:
+  autoscaling:
+    enabled: true
+    service_name: autoscaling.amazonaws.com
+
+federated_roles:
+  pipeline-reader:
+    enabled: true
+    oidc:
+      issuer: token.actions.githubusercontent.com
+      audience: sts.amazonaws.com
+      subjects: ["repo:example-org/metrics:ref:refs/heads/main"]
+    grants: *read_metrics
+  workforce-reader:
+    enabled: true
+    saml:
+      provider: CorporateSSO
+      audience: https://signin.aws.amazon.com/saml
+    grants: *read_metrics
+
+cross_account_roles:
+  audit-reader:
+    enabled: true
+    principals:
+      - arn:aws:iam::333333333333:role/MonitoringAuditor
+    external_id: example-audit-tenant
+    grants: *read_metrics

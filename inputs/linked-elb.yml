@@ -1,0 +1,4 @@
+owner: networking
+service_linked_roles:
+  load-balancing:
+    service_name: elasticloadbalancing.amazonaws.com
