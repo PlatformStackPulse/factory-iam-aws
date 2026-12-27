@@ -4,7 +4,7 @@ GitHub Actions runs one Terraform cell per selected account and input. Pull requ
 
 ## Make module sources available
 
-Publish this directory as the repository root so GitHub can find `.github/workflows/`. On a fresh runner, Terraform must be able to read all three molecule commits pinned in the cell, the atom commits those molecules select, and the shared `tf-label` tag `v1.0.0`. For a first publication, make the atoms available first, then the molecules, then the factory. This includes the service-linked role atom and the service-role molecule revision that accepts YAML-derived role definitions. For private modules, the runner needs Git read access to those repositories. [Cell module sources](../terraform/main.tf)
+Publish this directory as the repository root so GitHub can find `.github/workflows/`. On a fresh runner, Terraform must be able to read all three molecule release tags pinned in the cell, the atom release tags those molecules select, and the shared `tf-label` tag `v1.0.0`. For a first publication, make the atoms available first, then the molecules, then the factory. This includes the service-linked role atom and the service-role molecule release that accepts YAML-derived role definitions. For private modules, the runner needs Git read access to those repositories. [Cell module sources](../terraform/main.tf)
 
 The checked-in provider lock file includes the Linux AMD64 runner checksum. To add Apple Silicon, for example, run `terraform -chdir=terraform providers lock -platform=linux_amd64 -platform=darwin_arm64` from the repository root and review the lock-file change. [Provider requirements](../terraform/providers.tf) · [Provider lock file](../terraform/.terraform.lock.hcl)
 

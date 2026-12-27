@@ -6,7 +6,7 @@ Treat this repository as a deployable IAM cell. Consumer requests live in `input
 
 ## Terraform and YAML changes
 
-Keep `terraform/main.tf` focused on composing independently versioned molecules. Put shared context and feature selection in `terraform/locals.tf`. Implement resource behavior in the molecule or atom that owns it, then update the factory's molecule commit pin. Preserve the instance keys used by `for_each` when editing existing inputs. Every role key must be unique across the four role sections of an input.
+Keep `terraform/main.tf` focused on composing independently versioned molecules. Put shared context and feature selection in `terraform/locals.tf`. Implement resource behavior in the molecule or atom that owns it, then update the factory's molecule release tag (`?ref=vX.Y.Z`). Use a full commit hash only when the module has no release tag. Preserve the instance keys used by `for_each` when editing existing inputs. Every role key must be unique across the four role sections of an input.
 
 Use two spaces for HCL and YAML, four for Python, and tabs for Make recipes. Keep input filenames lowercase and hyphenated. Match a schema change with an example and a test for the affected behavior.
 
