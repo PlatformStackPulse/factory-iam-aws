@@ -1,0 +1,21 @@
+owner: demo
+
+service_roles:
+  collector:
+    enabled: false
+    service: lambda
+    grants:
+      - actions: [s3:GetObject]
+        resources: ["arn:aws:s3:::example/*"]
+
+service_linked_roles:
+  autoscaling:
+    enabled: false
+    service_name: autoscaling.amazonaws.com
+
+groups:
+  readers:
+    users: [alice]
+  writers:
+    enabled: false
+    users: [bob]

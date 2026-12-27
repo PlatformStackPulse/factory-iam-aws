@@ -1,5 +1,5 @@
 module "role" {
-  source   = "git::https://github.com/PlatformStackPulse/tf-molecule-iam-service-role-aws.git?ref=246cb8cd42dff9556906fca40e7deeea50303862"
+  source   = "git::https://github.com/PlatformStackPulse/tf-molecule-iam-service-role-aws.git?ref=3c9582712df84799a877861277c39e30a31a70e8"
   for_each = { for key, role in local.roles : key => role if try(role.enabled, true) }
 
   context               = local.context
@@ -19,7 +19,7 @@ module "group" {
 }
 
 module "service_linked" {
-  source = "git::https://github.com/PlatformStackPulse/tf-molecule-iam-service-linked-roles-aws.git?ref=c2bab0aa781dae5f641d315d52ad7a36e391e4a3"
+  source = "git::https://github.com/PlatformStackPulse/tf-molecule-iam-service-linked-roles-aws.git?ref=4c99fd020732abf73f2fb91ed17b168d85ba0a34"
   count  = length(local.linked_roles) > 0 ? 1 : 0
 
   context = local.context

@@ -41,7 +41,8 @@ runs:
           -backend-config="bucket=$(field bucket)" \
           -backend-config="region=$(field state_region)" \
           -backend-config="workspace_key_prefix=$(field state_group)" \
-          -backend-config="key=factory-iam-aws/$instance/terraform.tfstate"
+          -backend-config="key=factory-iam-aws/$instance/terraform.tfstate" \
+          -backend-config=use_lockfile=true -backend-config=encrypt=true
         if [[ "$PHASE" == plan ]]; then
           terraform -chdir=terraform workspace select -or-create "$workspace"
         else

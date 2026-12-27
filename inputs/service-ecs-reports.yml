@@ -1,0 +1,7 @@
+owner: reporting
+service_roles:
+  report-writer:
+    service: ecs-tasks
+    grants:
+      - actions: [s3:PutObject]
+        resources: ["arn:aws:s3:::example-reports/dev/daily/*"]
