@@ -1,0 +1,9 @@
+owner: identity
+federated_roles:
+  log-reader:
+    saml:
+      provider: CorporateSSO
+      audience: https://signin.aws.amazon.com/saml
+    grants:
+      - actions: [s3:GetObject]
+        resources: ["arn:aws:s3:::example-application-logs/dev/*"]

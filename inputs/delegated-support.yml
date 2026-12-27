@@ -1,0 +1,7 @@
+owner: support
+cross_account_roles:
+  case-reader:
+    principals: ["arn:aws:iam::333333333333:user/support-operator"]
+    grants:
+      - actions: [s3:GetObject]
+        resources: ["arn:aws:s3:::example-support-cases/dev/*"]

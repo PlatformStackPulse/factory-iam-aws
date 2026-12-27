@@ -1,0 +1,4 @@
+owner: containers
+service_linked_roles:
+  ecs:
+    service_name: ecs.amazonaws.com
